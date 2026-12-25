@@ -1,0 +1,6 @@
+.env
+inbox-arabic/*
+consume/*
+!inbox-arabic/.gitkeep
+!consume/.gitkeep
+__pycache__/

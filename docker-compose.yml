@@ -1,0 +1,59 @@
+# Waraqa Archive — Paperless-ngx (GPL-3.0) + Waraqa Arabic OCR (Apache-2.0)
+# Arabic documents are OCR'd by Waraqa first (searchable PDF), then archived
+# and full-text indexed by Paperless-ngx. Non-Arabic files can go straight
+# to the paperless consume folder.
+services:
+  broker:
+    image: docker.io/library/redis:8
+    restart: unless-stopped
+    volumes:
+      - redisdata:/data
+  db:
+    image: docker.io/library/postgres:18
+    restart: unless-stopped
+    volumes:
+      - pgdata:/var/lib/postgresql
+    environment:
+      POSTGRES_DB: paperless
+      POSTGRES_USER: paperless
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-paperless}
+  webserver:
+    image: ghcr.io/paperless-ngx/paperless-ngx:latest
+    restart: unless-stopped
+    depends_on: [db, broker]
+    ports:
+      - "${PAPERLESS_PORT:-8000}:8000"
+    volumes:
+      - data:/usr/src/paperless/data
+      - media:/usr/src/paperless/media
+      - export:/usr/src/paperless/export
+      - ./consume:/usr/src/paperless/consume
+    environment:
+      PAPERLESS_REDIS: redis://broker:6379
+      PAPERLESS_DBHOST: db
+      PAPERLESS_DBUSER: paperless
+      PAPERLESS_DBPASS: ${POSTGRES_PASSWORD:-paperless}
+      PAPERLESS_DBNAME: paperless
+      PAPERLESS_SECRET_KEY: ${PAPERLESS_SECRET_KEY:?set PAPERLESS_SECRET_KEY in .env}
+      PAPERLESS_TIME_ZONE: ${TZ:-Africa/Cairo}
+      PAPERLESS_OCR_LANGUAGE: ara+eng
+      PAPERLESS_OCR_LANGUAGES: ara eng
+      # Waraqa already embedded the text layer; do not re-OCR Arabic files.
+      PAPERLESS_OCR_MODE: skip
+      PAPERLESS_FILENAME_FORMAT: "{created_year}/{correspondent}/{title}"
+  waraqa-ocr:
+    build: ./waraqa-ocr
+    restart: unless-stopped
+    volumes:
+      - ./inbox-arabic:/inbox
+      - ./consume:/consume
+      - waraqa-models:/root/.cache
+    environment:
+      POLL_SECONDS: "10"
+volumes:
+  data:
+  media:
+  export:
+  pgdata:
+  redisdata:
+  waraqa-models:
