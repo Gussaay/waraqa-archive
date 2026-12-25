@@ -1,0 +1,9 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Waraqa Archive",
+  "version": "0.1.0",
+  "identifier": "com.easymedical.waraqaarchive",
+  "build": { "frontendDist": "../../shared" },
+  "app": { "windows": [{ "title": "أرشيف الورّاقة", "width": 1100, "height": 760 }] },
+  "bundle": { "active": true, "targets": "all" }
+}

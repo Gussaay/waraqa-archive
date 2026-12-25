@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>أرشيف الورّاقة</title>
+<style>
+  body{font-family:system-ui,sans-serif;background:#faf6ee;color:#173b35;margin:0;padding:16px}
+  header{display:flex;align-items:center;gap:10px}
+  h1{font-size:22px;margin:0}
+  .card{background:#fff;border-radius:16px;padding:16px;margin:12px 0;box-shadow:0 2px 10px rgba(0,0,0,.06)}
+  input,button{font:inherit;border-radius:12px;border:1px solid #d8cfba;padding:10px 14px}
+  button{background:#0f5c50;color:#fff;border:0;cursor:pointer}
+  button.secondary{background:#e8dfc9;color:#173b35}
+  .row{display:flex;gap:8px;flex-wrap:wrap}
+  .row input[type=search]{flex:1}
+  .doc{border-bottom:1px solid #eee5d2;padding:10px 0}
+  .doc b{display:block}
+  .muted{color:#7a7261;font-size:13px}
+  #status{margin-top:8px}
+</style>
+</head>
+<body>
+<header><h1>📜 أرشيف الورّاقة</h1></header>
+
+<section class="card" id="settings">
+  <b>الاتصال بالسيرفر</b>
+  <div class="row" style="margin-top:8px">
+    <input id="server" type="url" placeholder="http://localhost:8000" dir="ltr" style="flex:1">
+    <input id="token" type="password" placeholder="رمز API من Paperless" dir="ltr" style="flex:1">
+    <button id="save">حفظ</button>
+  </div>
+  <p class="muted">الرمز من Paperless: الإعدادات ← رمز API. يبقى على جهازك فقط.</p>
+</section>
+
+<section class="card">
+  <div class="row">
+    <label class="secondary" style="border-radius:12px;padding:10px 14px;background:#e8dfc9;cursor:pointer">
+      📷 امسح / ارفع مستند
+      <input id="file" type="file" accept=".pdf,image/*" capture="environment" hidden>
+    </label>
+    <span class="muted">المستند العربي يقرأه الورّاقة ثم يدخل الأرشيف</span>
+  </div>
+  <p id="status" class="muted"></p>
+</section>
+
+<section class="card">
+  <div class="row">
+    <input id="q" type="search" placeholder="ابحث في نص المستندات…">
+    <button id="search">بحث</button>
+    <button id="recent" class="secondary">الأحدث</button>
+  </div>
+  <div id="results"></div>
+</section>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const store = {
+  get server() { return localStorage.getItem('wa-server') || 'http://localhost:8000'; },
+  get token() { return localStorage.getItem('wa-token') || ''; },
+};
+$('server').value = store.server;
+$('token').value = store.token;
+$('save').onclick = () => {
+  localStorage.setItem('wa-server', $('server').value.replace(/\/$/, ''));
+  localStorage.setItem('wa-token', $('token').value.trim());
+  $('status').textContent = 'تم الحفظ ✓';
+};
+const headers = () => ({ Authorization: 'Token ' + store.token });
+
+async function list(query) {
+  const url = store.server + '/api/documents/?ordering=-created' +
+    (query ? '&query=' + encodeURIComponent(query) : '');
+  const res = await fetch(url, { headers: headers() });
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  const data = await res.json();
+  $('results').innerHTML = data.results.map((d) => `
+    <div class="doc"><b>${d.title || 'بدون عنوان'}</b>
+    <span class="muted">${(d.created || '').slice(0, 10)}</span>
+    <div class="muted">${(d.content || '').slice(0, 160)}…</div></div>`).join('')
+    || '<p class="muted">لا نتائج</p>';
+}
+$('search').onclick = () => list($('q').value.trim()).catch((e) => $('status').textContent = 'خطأ: ' + e.message);
+$('recent').onclick = () => list('').catch((e) => $('status').textContent = 'خطأ: ' + e.message);
+
+$('file').onchange = async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  $('status').textContent = 'جارٍ الرفع…';
+  const form = new FormData();
+  form.append('document', file);
+  form.append('title', file.name.replace(/\.[^.]+$/, ''));
+  try {
+    const res = await fetch(store.server + '/api/documents/post_document/', {
+      method: 'POST', headers: headers(), body: form,
+    });
+    $('status').textContent = res.ok ? 'تم الرفع، جارٍ المعالجة والأرشفة ✓' : 'فشل الرفع: HTTP ' + res.status;
+  } catch (err) {
+    $('status').textContent = 'خطأ: ' + err.message;
+  }
+};
+list('').catch(() => {});
+</script>
+</body>
+</html>

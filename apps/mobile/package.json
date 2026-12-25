@@ -1,0 +1,9 @@
+{
+  "name": "waraqa-archive-mobile",
+  "private": true,
+  "dependencies": {
+    "@capacitor/android": "^7.0.0",
+    "@capacitor/core": "^7.0.0"
+  },
+  "devDependencies": { "@capacitor/cli": "^7.0.0" }
+}
